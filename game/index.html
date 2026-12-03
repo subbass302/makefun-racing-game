@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>TURBO SUNSET GP — Sunset Grand Prix</title>
+<link rel="icon" href="favicon.png">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#0b0e1a;
+    font-family:'Segoe UI', system-ui, -apple-system, Arial, sans-serif; color:#fff;
+    -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+  #game { display:block; position:absolute; inset:0; }
+
+  /* ---------- HUD ---------- */
+  #hud { position:absolute; inset:0; pointer-events:none; }
+  .panel { position:absolute; background:rgba(8,10,22,.55); border:1px solid rgba(255,255,255,.22);
+    border-radius:12px; padding:8px 14px; backdrop-filter:blur(3px); }
+  .label { font-size:11px; letter-spacing:.14em; color:#ffd9a0; font-weight:700; }
+  .value { font-size:26px; font-weight:900; line-height:1.05; text-shadow:0 2px 6px rgba(0,0,0,.6); }
+  .value small { font-size:12px; font-weight:700; color:#cfe3ff; }
+  #hud-pos { top:12px; left:12px; min-width:128px; }
+  #pos-val.podium { color:#ffd94d; }
+  #gap-val { font-size:12.5px; font-weight:700; color:#cfe3ff; margin-top:3px; min-height:16px; }
+  #hud-race { top:12px; left:50%; transform:translateX(-50%); text-align:center; min-width:210px; }
+  #hud-race .row { display:flex; gap:16px; justify-content:center; align-items:baseline; }
+  #hud-race .value { font-size:22px; }
+  #lapbar { height:5px; background:rgba(255,255,255,.18); border-radius:3px; margin-top:5px; overflow:hidden; }
+  #lap-fill { height:100%; width:0%; background:linear-gradient(90deg,#ff512f,#ffd94d); }
+  #hud-speed { right:12px; bottom:12px; text-align:right; min-width:150px; }
+  #speed-val { font-size:44px; font-weight:900; font-style:italic; color:#ffe27a; line-height:1; }
+  #speedbar { height:6px; background:rgba(255,255,255,.18); border-radius:3px; margin-top:6px; overflow:hidden; }
+  #speed-fill { height:100%; width:0%; background:linear-gradient(90deg,#38ef7d,#ffd94d,#ff512f); }
+  #hud-left { left:12px; bottom:12px; display:flex; gap:18px; }
+  #hud-left .value { font-size:19px; }
+  #center-msg { position:absolute; top:24%; left:50%; transform:translate(-50%,-50%) scale(.8);
+    font-size:min(11vw,76px); font-weight:900; font-style:italic; letter-spacing:.02em;
+    color:#ffd94d; text-shadow:0 4px 0 #dd2476, 0 8px 22px rgba(0,0,0,.55); opacity:0;
+    transition:opacity .15s ease, transform .15s ease; white-space:nowrap; }
+  #center-msg.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+
+  /* ---------- start lights ---------- */
+  #lights { position:absolute; top:13%; left:50%; transform:translateX(-50%);
+    display:none; gap:14px; background:rgba(8,10,22,.72); border:1px solid rgba(255,255,255,.3);
+    border-radius:16px; padding:14px 20px; }
+  #lights.show { display:flex; }
+  .light { width:38px; height:38px; border-radius:50%; background:#33151a; border:2px solid rgba(255,255,255,.25); }
+  .light.on { background:#ff2a1e; box-shadow:0 0 22px 6px rgba(255,42,30,.65); }
+
+  /* ---------- overlays ---------- */
+  .overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:16px; background:radial-gradient(ellipse at 50% 38%, rgba(10,8,26,.28), rgba(6,6,16,.78)); }
+  .hidden { display:none !important; }
+  .title { font-size:min(12vw,84px); font-weight:900; font-style:italic; line-height:.95;
+    background:linear-gradient(180deg,#ffe27a 15%,#ff7a3d 55%,#dd2476 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 3px 0 rgba(60,0,30,.85)) drop-shadow(0 10px 24px rgba(0,0,0,.5)); }
+  .subtitle { font-size:min(4vw,20px); letter-spacing:.34em; font-weight:800; color:#ffe9c4; margin:6px 0 14px;
+    text-shadow:0 2px 8px rgba(0,0,0,.7); }
+  .card { background:rgba(10,12,26,.66); border:1px solid rgba(255,255,255,.25); border-radius:16px;
+    padding:16px 22px; max-width:520px; width:min(92vw,520px); backdrop-filter:blur(4px); }
+  .how { font-size:15.5px; line-height:1.55; color:#eaf2ff; }
+  .how b { color:#ffd94d; }
+  .goal-line { margin-top:10px; font-size:15px; font-weight:800; color:#8ff5c8; }
+  .btn { pointer-events:auto; margin-top:16px; border:0; cursor:pointer; font-size:21px; font-weight:900; font-style:italic;
+    letter-spacing:.05em; color:#fff; padding:13px 42px; border-radius:999px;
+    background:linear-gradient(90deg,#ff512f,#dd2476); box-shadow:0 6px 20px rgba(221,36,118,.5), inset 0 2px 0 rgba(255,255,255,.35);
+    transition:transform .08s ease, filter .08s ease; }
+  .btn:hover { transform:scale(1.05); filter:brightness(1.12); }
+  .btn:active { transform:scale(.97); }
+  .btn.secondary { background:linear-gradient(90deg,#2b3a67,#41579c); box-shadow:0 6px 18px rgba(43,58,103,.55); font-size:17px; padding:11px 30px; }
+  .best-line { margin-top:12px; font-size:14px; font-weight:700; color:#ffd9a0; }
+  .hint { margin-top:10px; font-size:13px; color:#b9c8e8; }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:10px 22px; margin-top:6px; text-align:left; }
+  .stats .label { font-size:10.5px; }
+  .stats .value { font-size:21px; }
+  #res-head { font-size:min(11vw,64px); font-weight:900; font-style:italic; color:#fff; text-shadow:0 4px 0 rgba(0,0,0,.35); }
+  #res-head.podium { color:#ffd94d; text-shadow:0 4px 0 #dd2476, 0 8px 22px rgba(0,0,0,.5); }
+  #newbest { display:none; margin-top:8px; font-size:17px; font-weight:900; color:#8ff5c8; letter-spacing:.08em; }
+  .btn-row { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+
+  /* ---------- touch controls ---------- */
+  #touch { position:absolute; inset:auto 0 0 0; display:none; justify-content:space-between; padding:0 12px 84px; pointer-events:none; }
+  body.touch #touch { display:flex; }
+  .tcluster { display:flex; gap:12px; }
+  .tbtn { pointer-events:auto; width:66px; height:66px; border-radius:50%; border:2px solid rgba(255,255,255,.4);
+    background:rgba(10,12,26,.45); color:#fff; font-size:24px; font-weight:900; display:flex; align-items:center; justify-content:center;
+    touch-action:none; }
+  .tbtn.active { background:rgba(255,81,47,.6); }
+  #mute-btn { position:absolute; top:12px; right:12px; pointer-events:auto; cursor:pointer;
+    background:rgba(8,10,22,.55); border:1px solid rgba(255,255,255,.25); color:#fff; border-radius:999px;
+    padding:7px 14px; font-size:12px; font-weight:800; letter-spacing:.06em; }
+
+  /* ---------- short banner viewports (e.g. 1280x480 screenshots) ---------- */
+  @media (max-height:560px) {
+    .title { font-size:min(9vw,52px); }
+    .subtitle { font-size:13px; margin:2px 0 6px; }
+    .card { padding:10px 16px; }
+    .how { font-size:13px; line-height:1.4; }
+    .goal-line { margin-top:6px; font-size:13px; }
+    .btn { margin-top:9px; font-size:17px; padding:9px 30px; }
+    .best-line { margin-top:7px; font-size:12.5px; }
+    .hint { margin-top:5px; font-size:11.5px; }
+    #res-head { font-size:40px; }
+    .stats { gap:5px 18px; }
+    .stats .value { font-size:16px; }
+    .value { font-size:20px; }
+    #speed-val { font-size:32px; }
+    #hud-race .value { font-size:17px; }
+    #center-msg { font-size:52px; }
+    .light { width:30px; height:30px; }
+    #touch { padding-bottom:64px; }
+    .tbtn { width:54px; height:54px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="panel" id="hud-pos">
+    <div class="label">POSITION</div>
+    <div class="value" id="pos-val">11/16</div>
+    <div id="gap-val">—</div>
+  </div>
+  <div class="panel" id="hud-race">
+    <div class="row">
+      <div><div class="label">LAP</div><div class="value" id="lap-val">1/3</div></div>
+      <div><div class="label">LAP TIME</div><div class="value" id="laptime-val">0:00.0</div></div>
+      <div><div class="label">BEST LAP</div><div class="value" id="bestlap-val">—</div></div>
+    </div>
+    <div id="lapbar"><div id="lap-fill"></div></div>
+  </div>
+  <div class="panel" id="hud-left">
+    <div><div class="label">RACE TIME</div><div class="value" id="time-val">0:00.0</div></div>
+    <div><div class="label">LAST LAP</div><div class="value" id="lastlap-val">—</div></div>
+    <div><div class="label">OVERTAKES</div><div class="value" id="over-val">0</div></div>
+    <div><div class="label">SCORE</div><div class="value" id="score-val">0</div></div>
+  </div>
+  <div class="panel" id="hud-speed">
+    <div class="label">SPEED</div>
+    <div><span id="speed-val">0</span> <span style="font-size:13px;font-weight:800;color:#cfe3ff;">km/h</span></div>
+    <div id="speedbar"><div id="speed-fill"></div></div>
+  </div>
+  <div id="center-msg"></div>
+  <div id="lights"><div class="light"></div><div class="light"></div><div class="light"></div><div class="light"></div><div class="light"></div></div>
+  <button id="mute-btn">SOUND: ON</button>
+</div>
+
+<div id="touch">
+  <div class="tcluster">
+    <div class="tbtn" id="btn-left">◀</div>
+    <div class="tbtn" id="btn-right">▶</div>
+  </div>
+  <div class="tcluster">
+    <div class="tbtn" id="btn-brake">▼</div>
+    <div class="tbtn" id="btn-gas">▲</div>
+  </div>
+</div>
+
+<div class="overlay" id="menu">
+  <div class="title">TURBO SUNSET GP</div>
+  <div class="subtitle">S U N S E T &nbsp; G R A N D &nbsp; P R I X</div>
+  <div class="card">
+    <div class="how">You start <b>P11 of 16</b> with your rival <b>VEX</b> right in front of you.<br>
+    <b>↑ / W</b> accelerate · <b>↓ / S</b> brake · <b>← → / A D</b> steer<br>
+    Beat the start lights, hunt the pack, mind the curves — grass and gravel will slow you down.</div>
+    <div class="goal-line">3 LAPS · FINISH TOP 3 FOR THE PODIUM</div>
+  </div>
+  <button class="btn" id="start-btn">START RACE</button>
+  <div class="best-line" id="menu-best">NO FINISH YET — SET THE STANDARD</div>
+  <div class="hint">Enter or any driving key starts · P pause · R restart · M mute · touch buttons on mobile</div>
+</div>
+
+<div class="overlay hidden" id="results">
+  <div id="res-head">P1 — PODIUM!</div>
+  <div class="subtitle" id="res-sub">PODIUM FINISH — YOU WIN!</div>
+  <div class="card">
+    <div class="stats">
+      <div><div class="label">RACE TIME</div><div class="value" id="res-time">0:00.0</div></div>
+      <div><div class="label">BEST LAP</div><div class="value" id="res-bestlap">—</div></div>
+      <div><div class="label">OVERTAKES</div><div class="value" id="res-over">0</div></div>
+      <div><div class="label">TOP SPEED</div><div class="value" id="res-top">0 km/h</div></div>
+      <div><div class="label">SCORE</div><div class="value" id="res-score">0</div></div>
+      <div><div class="label">BEST RESULT</div><div class="value" id="res-best">—</div></div>
+    </div>
+    <div id="newbest">★ NEW BEST RESULT ★</div>
+  </div>
+  <div class="btn-row">
+    <button class="btn" id="restart-btn">RACE AGAIN</button>
+    <button class="btn secondary" id="menu-btn">MAIN MENU</button>
+  </div>
+  <div class="hint">Enter races again · R restart</div>
+</div>
+
+<div class="overlay hidden" id="paused">
+  <div id="res-head" style="font-size:min(9vw,52px);">PAUSED</div>
+  <div class="btn-row">
+    <button class="btn" id="resume-btn">RESUME</button>
+    <button class="btn secondary" id="pause-restart-btn">RESTART</button>
+    <button class="btn secondary" id="pause-menu-btn">MENU</button>
+  </div>
+  <div class="hint">P or Esc resumes</div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
